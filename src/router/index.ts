@@ -7,7 +7,6 @@ import LoginChoicePage from '@/pages/auth/LoginChoicePage.vue'
 import AdminLoginPage from '@/pages/auth/AdminLoginPage.vue'
 import CompanyOwnerLoginPage from '@/pages/auth/CompanyOwnerLoginPage.vue'
 import DashboardPage from '@/pages/dashboard/DashboardPage.vue'
-import AdminDashboardPage from '@/pages/dashboard/AdminDashboardPage.vue'
 
 const routes: RouteRecordRaw[] = [
   {
@@ -39,9 +38,21 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
+    path: '/company/users',
+    name: 'CompanyUsersPage',
+    component: () => import('@/pages/company/CompanyUsersPage.vue'),
+    meta: { requiresAuth: true, requiredRole: ['owner'] },
+  },
+  {
+    path: '/company/terminals',
+    name: 'CompanyTerminalsPage',
+    component: () => import('@/pages/company/CompanyTerminalsPage.vue'),
+    meta: { requiresAuth: true, requiredRole: ['owner'] },
+  },
+  {
     path: '/dashboard/admin',
     name: 'AdminDashboard',
-    component: AdminDashboardPage,
+    component: () => import('@/pages/dashboard/AdminDashboardPage.vue'),
     meta: { requiresAuth: true, requiredRole: ['admin', 'admin_staff'] },
   },
 
@@ -86,9 +97,63 @@ const routes: RouteRecordRaw[] = [
         meta: { requiresAuth: true, requiredRole: ['admin', 'admin_staff'] },
       },
       {
+        path: 'branches/:id',
+        name: 'AdminBranchDetail',
+        component: () => import('@/pages/admin/BranchDetailPage.vue'),
+        meta: { requiresAuth: true, requiredRole: ['admin', 'admin_staff'] },
+      },
+      {
+        path: 'terminals',
+        name: 'AdminTerminals',
+        component: () => import('@/pages/admin/AdminTerminalsPage.vue'),
+        meta: { requiresAuth: true, requiredRole: ['admin', 'admin_staff'] },
+      },
+      {
+        path: 'fbr-tokens',
+        name: 'AdminFbrTokens',
+        component: () => import('@/pages/admin/FbrTokensPage.vue'),
+        meta: { requiresAuth: true, requiredRole: ['admin', 'admin_staff'] },
+      },
+      {
+        path: 'fbr-tokens/:id',
+        name: 'AdminFbrTokenDetail',
+        component: () => import('@/pages/admin/FbrTokenDetailPage.vue'),
+        meta: { requiresAuth: true, requiredRole: ['admin', 'admin_staff'] },
+      },
+      {
+        path: 'invoices',
+        name: 'AdminInvoices',
+        component: () => import('@/pages/admin/AdminInvoicesPage.vue'),
+        meta: { requiresAuth: true, requiredRole: ['admin', 'admin_staff'] },
+      },
+      {
+        path: 'audit-logs',
+        name: 'AdminAuditLogs',
+        component: () => import('@/pages/admin/AdminAuditLogsPage.vue'),
+        meta: { requiresAuth: true, requiredRole: ['admin', 'admin_staff'] },
+      },
+      {
+        path: 'audit-logs/:id',
+        name: 'AdminAuditLogDetail',
+        component: () => import('@/pages/admin/AdminAuditLogDetailPage.vue'),
+        meta: { requiresAuth: true, requiredRole: ['admin', 'admin_staff'] },
+      },
+      {
         path: 'users',
         name: 'AdminUsers',
         component: () => import('@/pages/admin/AdminUsersPage.vue'),
+        meta: { requiresAuth: true, requiredRole: ['admin', 'admin_staff'] },
+      },
+      {
+        path: 'cashiers',
+        name: 'AdminCashiers',
+        component: () => import('@/pages/admin/AdminCashiersPage.vue'),
+        meta: { requiresAuth: true, requiredRole: ['admin', 'admin_staff'] },
+      },
+      {
+        path: 'platform-settings',
+        name: 'AdminPlatformSettings',
+        component: () => import('@/pages/admin/PlatformSettingsPage.vue'),
         meta: { requiresAuth: true, requiredRole: ['admin', 'admin_staff'] },
       },
       {
@@ -274,6 +339,34 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/pages/pos/debit-notes/DebitNotesList.vue'),
         meta: { requiresAuth: true },
       },
+      // Payment Methods
+      {
+        path: 'payment-methods',
+        name: 'PaymentMethods',
+        component: () => import('@/pages/pos/PaymentMethods.vue'),
+        meta: { requiresAuth: true },
+      },
+      // Branches
+      {
+        path: 'branches',
+        name: 'BranchesPage',
+        component: () => import('@/pages/pos/BranchesPage.vue'),
+        meta: { requiresAuth: true },
+      },
+      // Warehouses
+      {
+        path: 'warehouses',
+        name: 'WarehousesPage',
+        component: () => import('@/pages/pos/WarehousesPage.vue'),
+        meta: { requiresAuth: true },
+      },
+      // Warehouse Stock
+      {
+        path: 'stock',
+        name: 'WarehouseStockPage',
+        component: () => import('@/pages/pos/WarehouseStockPage.vue'),
+        meta: { requiresAuth: true },
+      },
     ],
   },
 
@@ -342,7 +435,7 @@ const router = createRouter({
 })
 
 // Navigation guard
-router.beforeEach((to, from, next) => {
+router.beforeEach((to, _from, next) => {
   const authStore = useAuthStore()
   const requiresAuth = to.meta.requiresAuth
   const requiredRole = to.meta.requiredRole as string[] | undefined

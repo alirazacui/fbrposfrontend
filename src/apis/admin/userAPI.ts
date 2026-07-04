@@ -19,6 +19,17 @@ export interface CreateOwnerRequest {
   confirm_password: string
 }
 
+export interface CreateCompanyUserRequest {
+  email: string
+  first_name: string
+  last_name: string
+  phone: string
+  role: 'manager' | 'cashier' | 'salesperson'
+  terminal?: string | null
+  password: string
+  confirm_password: string
+}
+
 export interface User {
   id: number
   email: string
@@ -27,6 +38,8 @@ export interface User {
   status: string
   company_id: number | null
   company_name: string | null
+  terminal_id?: string | null
+  terminal_name?: string | null
   date_joined: string
 }
 
@@ -52,6 +65,18 @@ class UserAPI {
   // Create Owner
   async createOwner(data: CreateOwnerRequest): Promise<User> {
     const response = await axiosInstance.post('/owners/', data)
+    return response.data
+  }
+
+  // Get company users for the current owner
+  async getCompanyUsers(): Promise<User[]> {
+    const response = await axiosInstance.get('/company-users/')
+    return response.data.results || response.data
+  }
+
+  // Create company user (manager/cashier/salesperson)
+  async createCompanyUser(data: CreateCompanyUserRequest): Promise<User> {
+    const response = await axiosInstance.post('/company-users/', data)
     return response.data
   }
 

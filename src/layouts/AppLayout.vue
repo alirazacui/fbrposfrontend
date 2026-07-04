@@ -20,6 +20,12 @@
         <NavLink to="/pos/sales" iconSvg="<path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'/>" label="Invoices" />
         <NavLink to="/pos/sales/new" iconSvg="<path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z'/>" label="New invoice" />
 
+        <div v-if="authStore.user?.role === 'owner'" class="mt-4 mb-1 px-6">
+          <p class="text-[10px] font-bold tracking-wider text-gray-500 uppercase">Management</p>
+        </div>
+        <NavLink v-if="authStore.user?.role === 'owner'" to="/company/terminals" iconSvg="<path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z'/>" label="Terminals" />
+        <NavLink v-if="authStore.user?.role === 'owner'" to="/company/users" iconSvg="<path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M17 20h5v-2a4 4 0 00-5-3.87M9 20H4v-2a4 4 0 015-3.87m4-9a4 4 0 110 8 4 4 0 010-8zM15 7a4 4 0 11-8 0 4 4 0 018 0z'/>" label="Users" />
+
         <!-- CATALOG Section -->
         <div class="mt-4 mb-1 px-6">
           <p class="text-[10px] font-bold tracking-wider text-gray-500 uppercase">Catalog</p>

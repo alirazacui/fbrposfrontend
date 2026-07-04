@@ -108,7 +108,6 @@
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import axiosInstance from '@/apis/axiosInstance'
-import { salesAPI } from '@/apis/pos/sales/salesAPI'
 
 const route = useRoute()
 const logId = route.params.id
@@ -139,13 +138,15 @@ const formatJSON = (data: any) => {
 const viewInvoice = async () => {
   if (!log.value.sale_id) return
   try {
-    const res = await salesAPI.printReceipt(log.value.sale_id)
-    const file = new Blob([res.data], { type: 'application/pdf' })
-    const fileURL = URL.createObjectURL(file)
-    window.open(fileURL, '_blank')
+    const res = await axiosInstance.get(`/admin/fbr-submissions/${log.value.id}/invoice-pdf/`)
+    const url = res.data?.url
+    if (!url) {
+      throw new Error('Invoice URL not available')
+    }
+    window.open(url, '_blank')
   } catch (error) {
-    console.error('Failed to download PDF:', error)
-    alert('Failed to load PDF. Invoice might not exist or lacks permission.')
+    console.error('Failed to load invoice PDF:', error)
+    alert('Failed to load PDF. Invoice might not exist or generation failed.')
   }
 }
 </script>

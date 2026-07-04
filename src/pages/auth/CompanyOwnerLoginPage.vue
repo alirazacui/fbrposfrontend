@@ -139,6 +139,12 @@
         </p>
       </div>
 
+      <div class="mt-4 text-center">
+        <button type="button" class="text-sm font-semibold text-teal-700 hover:text-teal-800 underline underline-offset-4" @click="openForgotPassword = true">
+          Forgot password?
+        </button>
+      </div>
+
       <!-- Footer -->
       <div class="mt-6 pt-6 border-t border-gray-200 text-center">
         <p class="text-sm text-gray-600">
@@ -147,12 +153,53 @@
       </div>
     </div>
   </div>
+
+  <div v-if="openForgotPassword" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 px-4">
+    <div class="w-full max-w-lg rounded-3xl border border-white/10 bg-slate-900 p-6 text-white shadow-2xl">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <p class="text-xs uppercase tracking-[0.3em] text-teal-300">Reset access</p>
+          <h3 class="mt-2 text-2xl font-bold">Forgot Password</h3>
+        </div>
+        <button class="rounded-full bg-white/10 px-3 py-1 text-sm text-white hover:bg-white/20" @click="closeForgotPassword">Close</button>
+      </div>
+
+      <div v-if="resetStep === 'request'" class="mt-6 space-y-4">
+        <p class="text-sm text-white/70">Enter your company login email. An OTP will be sent there.</p>
+        <input v-model="resetEmail" type="email" class="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder:text-white/40 outline-none focus:border-teal-400" placeholder="Email address" />
+        <button class="w-full rounded-2xl bg-teal-500 px-4 py-3 font-semibold text-slate-950 hover:bg-teal-400" @click="requestResetOtp" :disabled="resetLoading">
+          {{ resetLoading ? 'Sending...' : 'Send OTP' }}
+        </button>
+      </div>
+
+      <div v-else-if="resetStep === 'verify'" class="mt-6 space-y-4">
+        <p class="text-sm text-white/70">Enter the OTP sent to {{ resetEmail }}.</p>
+        <input v-model="resetOtp" type="text" maxlength="6" class="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder:text-white/40 outline-none focus:border-teal-400" placeholder="Enter OTP" />
+        <button class="w-full rounded-2xl bg-teal-500 px-4 py-3 font-semibold text-slate-950 hover:bg-teal-400" @click="verifyResetOtp" :disabled="resetLoading">
+          {{ resetLoading ? 'Verifying...' : 'Verify OTP' }}
+        </button>
+      </div>
+
+      <div v-else class="mt-6 space-y-4">
+        <p class="text-sm text-white/70">Create a new password for your company account.</p>
+        <input v-model="newPassword" type="password" class="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder:text-white/40 outline-none focus:border-teal-400" placeholder="New password" />
+        <input v-model="confirmPassword" type="password" class="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder:text-white/40 outline-none focus:border-teal-400" placeholder="Confirm password" />
+        <button class="w-full rounded-2xl bg-teal-500 px-4 py-3 font-semibold text-slate-950 hover:bg-teal-400" @click="confirmResetPassword" :disabled="resetLoading">
+          {{ resetLoading ? 'Updating...' : 'Reset Password' }}
+        </button>
+      </div>
+
+      <p v-if="resetError" class="mt-4 text-sm text-rose-300">{{ resetError }}</p>
+      <p v-if="resetSuccess" class="mt-4 text-sm text-emerald-300">{{ resetSuccess }}</p>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth/authStore'
+import { authAPI } from '@/apis/auth/authAPI'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -165,6 +212,92 @@ const credentials = ref({
 const showPassword = ref(false)
 const rememberMe = ref(false)
 const error = ref('')
+const openForgotPassword = ref(false)
+const resetStep = ref<'request' | 'verify' | 'confirm'>('request')
+const resetEmail = ref('')
+const resetOtp = ref('')
+const resetToken = ref('')
+const newPassword = ref('')
+const confirmPassword = ref('')
+const resetLoading = ref(false)
+const resetError = ref('')
+const resetSuccess = ref('')
+
+const closeForgotPassword = () => {
+  openForgotPassword.value = false
+  resetStep.value = 'request'
+  resetEmail.value = ''
+  resetOtp.value = ''
+  resetToken.value = ''
+  newPassword.value = ''
+  confirmPassword.value = ''
+  resetError.value = ''
+  resetSuccess.value = ''
+}
+
+const requestResetOtp = async () => {
+  resetError.value = ''
+  resetSuccess.value = ''
+
+  if (!resetEmail.value) {
+    resetError.value = 'Email is required.'
+    return
+  }
+
+  resetLoading.value = true
+  try {
+    await authAPI.requestPasswordReset(resetEmail.value)
+    resetStep.value = 'verify'
+    resetSuccess.value = 'OTP sent to your email.'
+  } catch (err: any) {
+    resetError.value = err.response?.data?.detail || 'Unable to send OTP.'
+  } finally {
+    resetLoading.value = false
+  }
+}
+
+const verifyResetOtp = async () => {
+  resetError.value = ''
+  resetSuccess.value = ''
+  resetLoading.value = true
+
+  try {
+    const response = await authAPI.verifyPasswordResetOtp(resetEmail.value, resetOtp.value)
+    resetToken.value = response.data.reset_token
+    resetStep.value = 'confirm'
+    resetSuccess.value = 'OTP verified. Set your new password.'
+  } catch (err: any) {
+    resetError.value = err.response?.data?.detail || 'Invalid OTP.'
+  } finally {
+    resetLoading.value = false
+  }
+}
+
+const confirmResetPassword = async () => {
+  resetError.value = ''
+  resetSuccess.value = ''
+
+  if (!newPassword.value || !confirmPassword.value) {
+    resetError.value = 'Both password fields are required.'
+    return
+  }
+
+  if (newPassword.value !== confirmPassword.value) {
+    resetError.value = 'Passwords do not match.'
+    return
+  }
+
+  resetLoading.value = true
+  try {
+    await authAPI.confirmPasswordReset(resetToken.value, newPassword.value, confirmPassword.value)
+    resetSuccess.value = 'Password reset successful. You can log in now.'
+    setTimeout(() => closeForgotPassword(), 1500)
+  } catch (err: any) {
+    resetError.value = err.response?.data?.detail || 'Unable to reset password.'
+  } finally {
+    resetLoading.value = false
+  }
+}
 
 const handleLogin = async () => {
   error.value = ''

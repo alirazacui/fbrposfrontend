@@ -292,7 +292,6 @@
       
     </div>
     
-    <!-- Modals -->
     <ConfirmModal
       v-model="confirmModalOpen"
       :title="confirmTitle"
@@ -302,16 +301,72 @@
       :loading="actionLoading"
       @confirm="executePendingAction"
     />
+
+    <!-- Payment Selection Modal -->
+    <div v-if="paymentModalOpen" class="fixed inset-0 z-50 overflow-y-auto">
+      <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:p-0">
+        <div class="fixed inset-0 transition-opacity bg-gray-500 bg-opacity-75" @click="paymentModalOpen = false"></div>
+        <div class="relative inline-block w-full max-w-md p-6 my-8 overflow-hidden text-left align-middle transition-all transform bg-white shadow-xl rounded-lg">
+          <h3 class="text-lg font-medium leading-6 text-gray-900 mb-4">Select Payment Method</h3>
+          <p class="text-sm text-gray-500 mb-4">How is the customer paying for this invoice?</p>
+          
+          <div class="space-y-3 max-h-60 overflow-y-auto custom-scrollbar p-1">
+            <label v-if="paymentSettings?.is_cash_enabled" class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-gray-50" :class="selectedPayment === 'cash' ? 'border-green-500 bg-green-50' : 'border-gray-200'">
+              <input type="radio" v-model="selectedPayment" value="cash" class="sr-only" />
+              <span class="ml-2 font-medium text-gray-900">Cash</span>
+            </label>
+            <label v-if="paymentSettings?.is_card_enabled" class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-gray-50" :class="selectedPayment === 'card' ? 'border-green-500 bg-green-50' : 'border-gray-200'">
+              <input type="radio" v-model="selectedPayment" value="card" class="sr-only" />
+              <span class="ml-2 font-medium text-gray-900">Card</span>
+            </label>
+            <label v-if="paymentSettings?.is_easypaisa_enabled" class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-gray-50" :class="selectedPayment === 'easypaisa' ? 'border-green-500 bg-green-50' : 'border-gray-200'">
+              <input type="radio" v-model="selectedPayment" value="easypaisa" class="sr-only" />
+              <span class="ml-2 font-medium text-gray-900">EasyPaisa</span>
+            </label>
+            <label v-if="paymentSettings?.is_jazzcash_enabled" class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-gray-50" :class="selectedPayment === 'jazzcash' ? 'border-green-500 bg-green-50' : 'border-gray-200'">
+              <input type="radio" v-model="selectedPayment" value="jazzcash" class="sr-only" />
+              <span class="ml-2 font-medium text-gray-900">JazzCash</span>
+            </label>
+            <label v-if="paymentSettings?.is_raast_enabled" class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-gray-50" :class="selectedPayment === 'raast' ? 'border-green-500 bg-green-50' : 'border-gray-200'">
+              <input type="radio" v-model="selectedPayment" value="raast" class="sr-only" />
+              <span class="ml-2 font-medium text-gray-900">Raast</span>
+            </label>
+            <label v-if="paymentSettings?.is_bank_transfer_enabled" class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-gray-50" :class="selectedPayment === 'bank_transfer' ? 'border-green-500 bg-green-50' : 'border-gray-200'">
+              <input type="radio" v-model="selectedPayment" value="bank_transfer" class="sr-only" />
+              <span class="ml-2 font-medium text-gray-900">Bank Transfer</span>
+            </label>
+            <label v-if="paymentSettings?.is_cheque_enabled" class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-gray-50" :class="selectedPayment === 'cheque' ? 'border-green-500 bg-green-50' : 'border-gray-200'">
+              <input type="radio" v-model="selectedPayment" value="cheque" class="sr-only" />
+              <span class="ml-2 font-medium text-gray-900">Cheque</span>
+            </label>
+            <div v-if="!paymentSettings" class="text-sm text-gray-500">Loading payment methods...</div>
+          </div>
+          
+          <div class="mt-6 flex justify-end gap-3">
+            <button @click="paymentModalOpen = false" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none">
+              Cancel
+            </button>
+            <button @click="confirmPaymentAndSubmit" :disabled="actionLoading" class="px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-md hover:bg-green-700 focus:outline-none disabled:opacity-50">
+              <span v-if="actionLoading">Processing...</span>
+              <span v-else>Confirm & Submit</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { salesAPI } from '@/apis/pos/sales/salesAPI'
 import axiosInstance from '@/apis/axiosInstance'
 import ConfirmModal from '@/components/ConfirmModal.vue'
+import companyAPI from '@/apis/admin/companyAPI'
+import { useAuthStore } from '@/stores/auth/authStore'
 
+const authStore = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -424,37 +479,77 @@ const executePendingAction = async () => {
   }
 }
 
-const submitFbr = () => {
-  openConfirm(
-    'Submit to FBR',
-    'Are you sure you want to finalize and submit this invoice to FBR? This action cannot be undone and will officially record this transaction.',
-    'Submit',
-    'warning',
-    async () => {
-      actionLoading.value = true
-      try {
-        // Auto-pay if unpaid so we don't get the "short payment" error
-        const total = Number(sale.value?.total_amount || 0)
-        const paid = Number(sale.value?.total_paid || 0)
-        if (total > paid) {
-          await salesAPI.addPayment(saleId, {
-            amount: total - paid,
-            payment_method: 'cash'
-          })
-        }
+const paymentSettings = ref<any>(null)
+const paymentModalOpen = ref(false)
+const selectedPayment = ref('cash')
 
-        await salesAPI.complete(saleId)
-        // Wait for the celery task to run
-        setTimeout(async () => {
-          await fetchSale()
-          actionLoading.value = false
-        }, 1500)
-      } catch (error: any) {
-        alert(error.response?.data?.detail || error.response?.data?.message || 'Submission failed.')
-        actionLoading.value = false
-      }
+const getEnabledPaymentMethods = () => {
+  const methods: Array<{ key: string; enabled: boolean }> = [
+    { key: 'cash', enabled: !!paymentSettings.value?.is_cash_enabled },
+    { key: 'card', enabled: !!paymentSettings.value?.is_card_enabled },
+    { key: 'easypaisa', enabled: !!paymentSettings.value?.is_easypaisa_enabled },
+    { key: 'jazzcash', enabled: !!paymentSettings.value?.is_jazzcash_enabled },
+    { key: 'raast', enabled: !!paymentSettings.value?.is_raast_enabled },
+    { key: 'bank_transfer', enabled: !!paymentSettings.value?.is_bank_transfer_enabled },
+    { key: 'cheque', enabled: !!paymentSettings.value?.is_cheque_enabled },
+  ]
+
+  return methods.filter(method => method.enabled).map(method => method.key)
+}
+
+const syncSelectedPayment = () => {
+  const enabledMethods = getEnabledPaymentMethods()
+  if (!enabledMethods.includes(selectedPayment.value)) {
+    selectedPayment.value = 'cash'
+  }
+}
+
+watch(paymentModalOpen, (isOpen) => {
+  if (isOpen) {
+    selectedPayment.value = 'cash'
+    syncSelectedPayment()
+  }
+})
+
+const submitFbr = async () => {
+  if (!paymentSettings.value && authStore.user?.company_id) {
+    try {
+      paymentSettings.value = await companyAPI.getPaymentSettings(authStore.user.company_id)
+    } catch (e) {
+      console.warn("Failed to load payment settings")
     }
-  )
+  }
+
+  syncSelectedPayment()
+  paymentModalOpen.value = true
+}
+
+const confirmPaymentAndSubmit = async () => {
+  syncSelectedPayment()
+
+  actionLoading.value = true
+  try {
+    const total = Number(sale.value?.total_amount || 0)
+    const paid = Number(sale.value?.total_paid || 0)
+    if (total > paid) {
+      await salesAPI.addPayment(saleId, {
+        amount: total - paid,
+        payment_method: selectedPayment.value
+      })
+    }
+
+    await salesAPI.complete(saleId)
+    // Wait for the celery task to run
+    setTimeout(async () => {
+      await fetchSale()
+      actionLoading.value = false
+      paymentModalOpen.value = false
+    }, 1500)
+  } catch (error: any) {
+    alert(error.response?.data?.detail || error.response?.data?.message || 'Submission failed.')
+    actionLoading.value = false
+    paymentModalOpen.value = false
+  }
 }
 
 const cancelSale = () => {
@@ -512,7 +607,14 @@ const formatDate = (dateStr: string) => {
   return d.toISOString().split('T')[0]
 }
 
-onMounted(() => {
+onMounted(async () => {
   fetchSale()
+  if (authStore.user?.company_id) {
+    try {
+      paymentSettings.value = await companyAPI.getPaymentSettings(authStore.user.company_id)
+    } catch (e) {
+      console.warn("Failed to pre-load payment settings")
+    }
+  }
 })
 </script>

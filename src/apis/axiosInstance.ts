@@ -24,11 +24,35 @@ axiosInstance.interceptors.request.use(
 // Response interceptor to handle token refresh
 axiosInstance.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      // Handle token expiration
+  async (error) => {
+    const originalRequest: any = error.config || {}
+    const requestUrl = originalRequest.url || ''
+    const isAuthEndpoint = requestUrl.includes('/auth/login/') || requestUrl.includes('/auth/refresh/')
+
+    if (error.response?.status === 401 && !isAuthEndpoint) {
+      const refresh = localStorage.getItem('refresh_token')
+
+      if (refresh && !originalRequest._retry) {
+        originalRequest._retry = true
+        try {
+          const refreshResponse = await axios.post(`${baseURL}/auth/refresh/`, { refresh })
+          const newAccessToken = refreshResponse.data?.access
+          if (newAccessToken) {
+            localStorage.setItem('access_token', newAccessToken)
+            originalRequest.headers = originalRequest.headers || {}
+            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`
+            return axiosInstance(originalRequest)
+          }
+        } catch (_err) {
+          // Fall through to logout redirect.
+        }
+      }
+
       localStorage.removeItem('access_token')
-      window.location.href = '/login'
+      localStorage.removeItem('refresh_token')
+      if (!window.location.pathname.startsWith('/login')) {
+        window.location.href = '/login'
+      }
     }
     return Promise.reject(error)
   }

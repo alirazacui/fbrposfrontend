@@ -4,7 +4,7 @@
     <div class="flex items-center justify-between">
       <div>
         <h1 class="text-3xl font-bold text-gray-900">Users Management</h1>
-        <p class="text-gray-600 mt-1">Manage platform admins and company owners</p>
+        <p class="text-gray-600 mt-1">Manage platform admins and company owners only</p>
       </div>
       <button
         @click="openAddUserModal"
@@ -176,13 +176,15 @@ const ownerCount = computed(() => users.value.filter(u => u.role === 'owner').le
 
 const filteredUsers = computed(() => {
   return users.value.filter(user => {
-    const matchesSearch = !searchQuery.value || 
+    const platformRoles = ['admin', 'admin_staff', 'owner']
+    const isPlatformUser = platformRoles.includes(user.role)
+    const matchesSearch = !searchQuery.value ||
       user.email.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
       (user.full_name && user.full_name.toLowerCase().includes(searchQuery.value.toLowerCase()))
-    
+
     const matchesRole = !filterRole.value || user.role === filterRole.value
 
-    return matchesSearch && matchesRole
+    return isPlatformUser && matchesSearch && matchesRole
   })
 })
 
@@ -227,10 +229,10 @@ const formatStatus = (status: string) => {
 }
 
 const formatDate = (date: string) => {
-  return new Date(date).toLocaleDateString('en-US', { 
-    year: 'numeric', 
-    month: 'short', 
-    day: 'numeric' 
+  return new Date(date).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric'
   })
 }
 

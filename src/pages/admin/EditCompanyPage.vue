@@ -190,6 +190,20 @@
         <h2 class="text-xl font-bold text-gray-900 mb-6 pb-4 border-b border-gray-200">Contact & Branding</h2>
         
         <div class="space-y-6">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Business Logo</label>
+            <input
+              type="file"
+              accept="image/*"
+              @change="onLogoChange"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+            />
+            <p class="text-xs text-gray-500 mt-1">Optional. Upload new logo only if you want to replace current one.</p>
+            <div v-if="logoPreview || form.logo" class="mt-3">
+              <img :src="logoPreview || form.logo" alt="Logo preview" class="h-20 w-20 rounded-lg border border-gray-200 object-cover" />
+            </div>
+          </div>
+
           <!-- Address -->
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-2">Business Address *</label>
@@ -296,6 +310,18 @@
               <div>
                 <p class="font-medium text-gray-900">Terminals & Cash Sessions</p>
                 <p class="text-sm text-gray-600">POS terminal management</p>
+              </div>
+            </label>
+
+            <label class="flex items-center space-x-3 cursor-pointer p-3 border border-gray-200 rounded-lg hover:bg-gray-50 transition">
+              <input
+                type="checkbox"
+                v-model="form.module_user_management"
+                class="w-4 h-4 text-teal-600 rounded accent-teal-600"
+              />
+              <div>
+                <p class="font-medium text-gray-900">User Management</p>
+                <p class="text-sm text-gray-600">Owner can create staff users</p>
               </div>
             </label>
 
@@ -512,6 +538,7 @@ const form = ref<any>({
   subscription_plan: 'trial',
   module_multi_branch: false,
   module_terminals_cash_sessions: false,
+  module_user_management: false,
   module_inventory: false,
   module_warehousing: false,
   module_returns: false,
@@ -587,6 +614,8 @@ const sandboxScenarios: Record<string, string> = {
 const loading = ref(false)
 const error = ref('')
 const errors = ref<Record<string, string>>({})
+const logoFile = ref<File | null>(null)
+const logoPreview = ref('')
 
 const businessNatures = [
   { value: 'manufacturer', label: 'Manufacturer' },
@@ -626,9 +655,26 @@ const submitForm = async () => {
   errors.value = {}
 
   try {
-    // Format array back to string if needed by backend, though backend usually handles lists for postgres arrays.
-    // We will just send it as is.
-    await companyAPI.updateCompany(companyId, form.value)
+    const payload = new FormData()
+    Object.entries(form.value).forEach(([key, value]) => {
+      if (key === 'logo') return
+      if (Array.isArray(value)) {
+        value.forEach((item) => payload.append(key, String(item)))
+        return
+      }
+      if (typeof value === 'boolean') {
+        payload.append(key, value ? 'true' : 'false')
+        return
+      }
+      if (value !== null && value !== undefined) {
+        payload.append(key, String(value))
+      }
+    })
+    if (logoFile.value) {
+      payload.append('logo', logoFile.value)
+    }
+
+    await companyAPI.updateCompany(companyId, payload)
     // Success - redirect back to details
     router.push(`/admin/tenants/${companyId}`)
   } catch (err: any) {
@@ -653,5 +699,12 @@ const submitForm = async () => {
 
 const goBack = () => {
   router.push('/admin/tenants')
+}
+
+const onLogoChange = (event: Event) => {
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0] || null
+  logoFile.value = file
+  logoPreview.value = file ? URL.createObjectURL(file) : ''
 }
 </script>
